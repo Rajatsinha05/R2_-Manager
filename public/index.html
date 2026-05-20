@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>R2 Manager</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Hanken+Grotesk:wght@700&family=JetBrains+Mono:wght@400&display=swap"
+    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+    rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'secondary-container': '#cbe9e0',
+            'primary-container': '#ffffff',
+            'secondary-fixed-dim': '#afcdc5',
+            'surface': '#f4fbfa',
+            'primary': '#5d5f5f',
+            'surface-variant': '#dde4e3',
+            'surface-dim': '#d4dbdb',
+            'on-tertiary-container': '#707776',
+            'inverse-on-surface': '#ebf2f2',
+            'secondary': '#49645d',
+            'on-secondary': '#ffffff',
+            'on-secondary-container': '#4f6a63',
+            'on-tertiary': '#ffffff',
+            'on-surface-variant': '#444748',
+            'surface-container-highest': '#dde4e3',
+            'surface-container': '#e8efef',
+            'error': '#ba1a1a',
+            'outline': '#747878',
+            'on-error-container': '#93000a',
+            'surface-container-low': '#eef5f4',
+            'on-surface': '#161d1d',
+            'tertiary': '#59605f',
+            'on-error': '#ffffff',
+            'on-primary': '#ffffff',
+            'surface-tint': '#5d5f5f',
+            'background': '#f4fbfa',
+            'surface-container-high': '#e3eae9',
+            'surface-bright': '#f4fbfa',
+            'surface-container-lowest': '#ffffff',
+          },
+          borderRadius: { DEFAULT: '0.25rem', lg: '0.5rem', xl: '0.75rem', full: '9999px' },
+          spacing: {
+            'margin-mobile': '16px',
+            'base': '8px',
+            'card-padding': '24px',
+            'gutter': '24px',
+            'margin-desktop': '40px',
+          },
+          fontFamily: {
+            'headline-md': ['Manrope', 'sans-serif'],
+            'mono-code': ['JetBrains Mono', 'monospace'],
+            'body-lg': ['Manrope', 'sans-serif'],
+            'headline-lg': ['Manrope', 'sans-serif'],
+            'body-sm': ['Manrope', 'sans-serif'],
+            'label-caps': ['Hanken Grotesk', 'sans-serif'],
+          },
+          fontSize: {
+            'headline-md': ['20px', { lineHeight: '28px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+            'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.02em', fontWeight: '700' }],
+            'body-sm': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+            'label-caps': ['12px', { lineHeight: '16px', letterSpacing: '0.05em', fontWeight: '700' }],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+
+    .custom-shadow {
+      box-shadow: 0 4px 20px rgba(44, 51, 51, 0.04);
+    }
+
+    #dropZone.drag-active {
+      background-color: rgba(203, 233, 224, 0.2);
+      border-color: #49645d;
+      transform: scale(1.005);
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .upload-spin {
+      animation: spin 0.9s linear infinite;
+    }
+  </style>
+</head>
+
+<body class="bg-surface font-body-lg text-on-surface min-h-screen">
+  <div id="toast" class="hidden"></div>
+
+  <div id="uploadOverlay"
+    class="hidden fixed inset-0 z-[200] bg-[#161d1d]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      class="bg-surface-container-lowest rounded-2xl custom-shadow border border-surface-container w-full max-w-md p-8">
+      <div class="flex items-center gap-4 mb-6">
+        <div
+          class="w-12 h-12 rounded-full bg-secondary-container flex items-center justify-center text-secondary shrink-0">
+          <span class="material-symbols-outlined upload-spin text-[28px]">progress_activity</span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p id="overlayFileName" class="font-bold truncate">Uploading…</p>
+          <p id="overlayStatus" class="text-body-sm text-on-surface-variant">Starting…</p>
+        </div>
+      </div>
+      <p id="overlayPercent" class="text-center text-4xl font-bold text-secondary tabular-nums">0%</p>
+      <div class="h-3 bg-surface-container rounded-full overflow-hidden mt-4">
+        <div id="overlayProgressFill" class="h-full bg-secondary transition-all duration-150" style="width:0%"></div>
+      </div>
+      <p id="overlayBytes" class="text-center text-body-sm text-on-surface-variant mt-3 tabular-nums">0 B / 0 B</p>
+    </div>
+  </div>
+
+  <aside
+    class="h-screen w-64 fixed left-0 top-0 bg-surface flex flex-col py-base z-50 border-r border-surface-container">
+    <div class="px-gutter mb-10 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center text-on-secondary">
+        <span class="material-symbols-outlined">database</span>
+      </div>
+      <div>
+        <h1 class="text-headline-md font-bold text-secondary">R2 Manager</h1>
+        <p class="text-[11px] uppercase tracking-widest text-on-surface-variant font-label-caps">Cloud Storage</p>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-4 space-y-1">
+      <a href="#dashboard" data-nav="dashboard"
+        class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors">
+        <span class="material-symbols-outlined">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="#assets" data-nav="assets"
+        class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors">
+        <span class="material-symbols-outlined">folder_open</span>
+        <span>Assets</span>
+      </a>
+      <a href="#settings" data-nav="settings"
+        class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors">
+        <span class="material-symbols-outlined">settings</span>
+        <span>Settings</span>
+      </a>
+    </nav>
+  </aside>
+
+  <header
+    class="flex justify-between items-center h-16 px-gutter ml-64 w-[calc(100%-16rem)] bg-surface-container-lowest sticky top-0 z-40 border-b border-surface-container">
+    <div class="flex items-center gap-6 flex-1 min-w-0">
+      <div class="relative">
+        <span
+          class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline text-[20px]">search</span>
+        <input id="globalSearch" type="search"
+          class="pl-10 pr-4 py-2 bg-surface-container border-none rounded-full text-body-sm w-56 lg:w-72 focus:ring-2 focus:ring-secondary"
+          placeholder="Search assets..." />
+      </div>
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
+      <button id="btnRefresh" type="button"
+        class="flex items-center gap-1 px-3 py-2 text-on-surface-variant hover:text-secondary rounded-lg hover:bg-surface-container">
+        <span class="material-symbols-outlined text-[20px]">refresh</span>
+        <span class="text-body-sm hidden sm:inline">Refresh</span>
+      </button>
+      <button id="btnUploadHeader" type="button"
+        class="px-5 py-2 bg-secondary text-on-secondary rounded-full text-body-sm font-bold shadow-sm hover:opacity-95">
+        Upload
+      </button>
+    </div>
+  </header>
+
+  <main class="ml-64 p-margin-desktop min-h-[calc(100vh-4rem)] max-w-[1400px]">
+    <!-- Dashboard -->
+    <section data-page="dashboard" id="page-dashboard" class="hidden">
+      <div class="mb-8">
+        <h2 class="text-headline-lg font-bold text-on-surface">Dashboard</h2>
+        <p class="text-body-sm text-on-surface-variant mt-1">Bucket overview</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter mb-8">
+        <div
+          class="bg-surface-container-lowest p-card-padding rounded-xl custom-shadow border border-surface-container">
+          <span class="text-label-caps text-on-surface-variant uppercase">Files (root)</span>
+          <p id="dashFiles" class="text-headline-lg font-bold text-secondary mt-2">—</p>
+        </div>
+        <div
+          class="bg-surface-container-lowest p-card-padding rounded-xl custom-shadow border border-surface-container">
+          <span class="text-label-caps text-on-surface-variant uppercase">Folders (root)</span>
+          <p id="dashFolders" class="text-headline-lg font-bold text-secondary mt-2">—</p>
+        </div>
+        <div
+          class="bg-surface-container-lowest p-card-padding rounded-xl custom-shadow border border-surface-container">
+          <span class="text-label-caps text-on-surface-variant uppercase">Storage (root)</span>
+          <p id="dashStorage" class="text-headline-lg font-bold text-secondary mt-2">—</p>
+          <p class="text-body-sm text-on-surface-variant mt-1">Bucket: <span id="dashBucket">—</span></p>
+        </div>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl custom-shadow border border-surface-container overflow-hidden">
+        <div class="px-gutter py-4 border-b border-surface-container">
+          <h3 class="font-semibold text-secondary">Recent at root</h3>
+        </div>
+        <table class="w-full">
+          <thead class="bg-surface-container-low text-on-surface-variant text-label-caps">
+            <tr>
+              <th class="px-gutter py-3 text-left">Name</th>
+              <th class="px-4 py-3 text-left">Size</th>
+              <th class="px-4 py-3 text-left">Type</th>
+            </tr>
+          </thead>
+          <tbody id="dashRecent"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Assets -->
+    <section data-page="assets" id="page-assets">
+      <div class="mb-6">
+        <nav id="breadcrumb" class="flex items-center gap-2 text-on-surface-variant text-body-sm mb-2 flex-wrap"></nav>
+        <h2 id="pageTitle" class="text-headline-lg font-bold text-on-surface">Assets</h2>
+        <p class="text-body-sm text-on-surface-variant">Path: <span id="breadcrumbPath">root</span></p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter mb-6">
+        <div class="bg-surface-container-lowest p-4 rounded-xl border border-surface-container custom-shadow">
+          <span class="text-label-caps text-on-surface-variant uppercase text-[11px]">Files here</span>
+          <p id="statFiles" class="text-2xl font-bold text-secondary mt-1">—</p>
+        </div>
+        <div class="bg-surface-container-lowest p-4 rounded-xl border border-surface-container custom-shadow">
+          <span class="text-label-caps text-on-surface-variant uppercase text-[11px]">Folders</span>
+          <p id="statFolders" class="text-2xl font-bold text-secondary mt-1">—</p>
+        </div>
+        <div class="bg-surface-container-lowest p-4 rounded-xl border border-surface-container custom-shadow">
+          <span class="text-label-caps text-on-surface-variant uppercase text-[11px]">Size (files)</span>
+          <p id="statStorage" class="text-2xl font-bold text-secondary mt-1">—</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter mb-6">
+        <div
+          class="lg:col-span-8 bg-surface-container-lowest p-card-padding rounded-xl custom-shadow border border-surface-container">
+          <h3 class="text-headline-md font-semibold text-secondary mb-3">Quick Upload</h3>
+          <input id="fileInput" type="file" multiple class="hidden" />
+          <input id="uploadPrefix" type="hidden" />
+          <div id="dropZone"
+            class="border-2 border-dashed border-secondary-fixed-dim rounded-xl p-10 flex flex-col items-center justify-center cursor-pointer transition-all hover:bg-secondary-container/10">
+            <div
+              class="w-12 h-12 rounded-full bg-secondary-container flex items-center justify-center text-secondary mb-4">
+              <span class="material-symbols-outlined">cloud_upload</span>
+            </div>
+            <p class="font-bold">Drag and drop assets here</p>
+            <p class="text-body-sm text-on-surface-variant mt-1">Images, video, PDF, GLB — up to 5GB</p>
+            <button id="selectFilesBtn" type="button"
+              class="mt-6 px-6 py-2 border border-secondary text-secondary font-bold rounded-lg hover:bg-secondary/5">Select
+              Files</button>
+          </div>
+          <div id="uploadProgress" class="hidden mt-4">
+            <div class="h-2 bg-surface-container rounded-full overflow-hidden">
+              <div id="uploadProgressFill" class="h-full bg-secondary transition-all" style="width:0%"></div>
+            </div>
+            <p id="uploadProgressLabel" class="text-body-sm text-on-surface-variant mt-2">0%</p>
+          </div>
+        </div>
+
+        <div
+          class="lg:col-span-4 bg-surface-container-lowest p-card-padding rounded-xl custom-shadow border border-surface-container">
+          <h3 class="text-headline-md font-semibold text-secondary mb-3">New Folder</h3>
+          <label class="text-label-caps text-on-surface-variant text-[11px]">Folder name</label>
+          <input id="folderName" type="text" placeholder="e.g. products"
+            class="w-full h-11 px-4 rounded-lg border border-surface-variant focus:border-secondary focus:ring-0 mt-2 mb-4 bg-surface" />
+          <button id="btnCreateFolder" type="button"
+            class="w-full py-3 bg-secondary text-on-secondary rounded-lg font-bold">Create Directory</button>
+        </div>
+      </div>
+
+      <div class="bg-surface-container-lowest rounded-xl custom-shadow border border-surface-container overflow-hidden">
+        <div class="px-gutter py-4 border-b border-surface-container flex flex-wrap items-center justify-between gap-4">
+          <h3 class="font-semibold">Files &amp; Folders</h3>
+          <div class="flex items-center gap-3">
+            <label class="text-body-sm text-on-surface-variant flex items-center gap-2">
+              Per page
+              <select id="limitSelect"
+                class="rounded-lg border-surface-variant bg-surface text-body-sm py-1.5 px-2 focus:ring-secondary">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead
+              class="bg-surface-container-low text-on-surface-variant text-label-caps border-b border-surface-container">
+              <tr>
+                <th class="px-gutter py-4">Name</th>
+                <th class="px-4 py-4">Type</th>
+                <th class="px-4 py-4">Size</th>
+                <th class="px-4 py-4">Public URL</th>
+                <th class="px-gutter py-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="assetsTableBody">
+              <tr>
+                <td colspan="5" class="px-gutter py-12 text-center text-on-surface-variant">Loading…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="px-gutter py-4 border-t border-surface-container flex flex-wrap items-center justify-between gap-4">
+          <span id="paginationInfo" class="text-body-sm text-on-surface-variant">—</span>
+          <div class="flex gap-2">
+            <button id="btnPrev" type="button"
+              class="px-4 py-2 border border-outline rounded-lg text-body-sm hover:bg-surface-container disabled:opacity-40">Previous</button>
+            <button id="btnNext" type="button"
+              class="px-4 py-2 border border-outline rounded-lg text-body-sm hover:bg-surface-container disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section data-page="settings" id="page-settings" class="hidden">
+      <div class="mb-8">
+        <h2 class="text-headline-lg font-bold">Settings</h2>
+        <p class="text-body-sm text-on-surface-variant mt-1">Bucket configuration</p>
+      </div>
+      <div
+        class="bg-surface-container-lowest p-card-padding rounded-xl custom-shadow border border-surface-container max-w-xl space-y-4">
+        <div>
+          <span class="text-label-caps text-on-surface-variant uppercase text-[11px]">Bucket</span>
+          <p id="setBucket" class="text-headline-md font-bold text-secondary mt-1">—</p>
+        </div>
+        <div>
+          <span class="text-label-caps text-on-surface-variant uppercase text-[11px]">Public base URL</span>
+          <p id="setPublicUrl" class="font-mono-code text-body-sm mt-1 break-all">—</p>
+          <a id="setPublicLink" href="#" target="_blank" rel="noopener"
+            class="text-secondary text-body-sm mt-2 inline-flex items-center gap-1 hover:underline">Open CDN <span
+              class="material-symbols-outlined text-[16px]">open_in_new</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/upload-client.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+
+</html>
